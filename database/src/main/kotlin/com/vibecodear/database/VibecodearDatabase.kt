@@ -1,6 +1,7 @@
 package com.vibecodear.database
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -15,14 +16,26 @@ import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
 /**
- * Single local database for all modules, so later phases (requirements, tasks, audit…)
- * can reference projects with real foreign keys. Schemas are exported to /schemas;
+ * Single local database for all modules, so every table references projects with real foreign keys
+ * (deleting a project cascades to its blueprint, history, reports and credentials). Schemas are exported to /schemas;
  * every version bump needs an explicit Migration — destructive fallback is never enabled.
  */
-@Database(entities = [ProjectEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [
+        ProjectEntity::class, BlueprintEntity::class, BlueprintVersionEntity::class,
+        AuditEventEntity::class, AgentReportEntity::class, CredentialEntity::class,
+    ],
+    version = 2,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)], // v2 only adds tables
+)
 @TypeConverters(Converters::class)
 abstract class VibecodearDatabase : RoomDatabase() {
     abstract fun projectDao(): ProjectDao
+    abstract fun blueprintDao(): BlueprintDao
+    abstract fun auditDao(): AuditDao
+    abstract fun agentReportDao(): AgentReportDao
+    abstract fun credentialDao(): CredentialDao
 
     companion object {
         const val NAME = "vibecodear.db"
@@ -49,4 +62,16 @@ object DatabaseModule {
 
     @Provides
     fun projectDao(db: VibecodearDatabase): ProjectDao = db.projectDao()
+
+    @Provides
+    fun blueprintDao(db: VibecodearDatabase): BlueprintDao = db.blueprintDao()
+
+    @Provides
+    fun auditDao(db: VibecodearDatabase): AuditDao = db.auditDao()
+
+    @Provides
+    fun agentReportDao(db: VibecodearDatabase): AgentReportDao = db.agentReportDao()
+
+    @Provides
+    fun credentialDao(db: VibecodearDatabase): CredentialDao = db.credentialDao()
 }

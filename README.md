@@ -7,8 +7,9 @@ Plan, arquitectura y decisiones: [docs/PLAN.md](docs/PLAN.md).
 
 ## Estado
 
-Fase 1 lista: proyectos (crear, editar, archivar, duplicar, eliminar con confirmación), dashboard, persistencia Room,
-tema oscuro/claro, exportación JSON y Markdown.
+Funcional de punta a punta: proyectos, asistente «¿Qué necesita tu app?», diagrama editable (arquitectura, flujo de
+pantallas, datos), diseñador de pantallas, tareas, requisitos, decisiones, seguridad OWASP con verificación por evidencia,
+bóveda de claves con biometría, subida a GitHub (o `.zip`) y lectura de los avances de la IA. Detalle en el plan.
 
 ## Compilar
 

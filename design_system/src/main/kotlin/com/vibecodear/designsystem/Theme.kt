@@ -25,6 +25,8 @@ object VcColors {
     val Success = Color(0xFF34D399)
     val Warning = Color(0xFFFBBF24)
     val Danger = Color(0xFFF87171)
+    /** Neutral tone for "not started" states; readable on both themes. */
+    val Muted = Color(0xFF9CA3AF)
 }
 
 private val DarkScheme = darkColorScheme(

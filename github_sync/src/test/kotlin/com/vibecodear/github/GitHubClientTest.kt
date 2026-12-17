@@ -96,4 +96,24 @@ class GitHubClientTest {
         }
         assertTrue(gh.calls.isEmpty())
     }
+
+    @Test fun `reads a file and recent commits`() {
+        val b64 = java.util.Base64.getMimeEncoder().encodeToString("{\"format\":\"vibecodear/status\"}".toByteArray())
+        val gh = FakeGitHub(
+            "GET /repos/me/app/contents/.vibecodear/status.json" to ok("""{"size":30,"encoding":"base64","content":"${b64.replace("\r\n", "\\n")}"}"""),
+            "GET /repos/me/app/contents/missing.json" to HttpResult(404, "{}"),
+            "GET /repos/me/app/commits?per_page=10" to ok("""[{"sha":"abc","html_url":"u","commit":{"message":"feat: login\n\nbody","author":{"name":"Claude","date":"2026-12-17"}}}]"""),
+        )
+        val c = GitHubClient(gh)
+        assertEquals("{\"format\":\"vibecodear/status\"}", c.readFile("tok", "me/app", ".vibecodear/status.json", 1000))
+        assertEquals(null, c.readFile("tok", "me/app", "missing.json", 1000))
+        val commit = c.commits("tok", "me/app").single()
+        assertEquals("feat: login", commit.message)
+        assertEquals("Claude", commit.author)
+    }
+
+    @Test fun `oversized file is refused`() {
+        val gh = FakeGitHub("GET /repos/me/app/contents/big.json" to ok("""{"size":999999,"content":""}"""))
+        assertTrue(runCatching { GitHubClient(gh).readFile("tok", "me/app", "big.json", 1000) }.exceptionOrNull() is GitHubException)
+    }
 }

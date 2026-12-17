@@ -2,6 +2,7 @@ package com.vibecodear.projects.ui
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -32,15 +32,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -66,6 +62,7 @@ import com.vibecodear.designsystem.EmptyState
 import com.vibecodear.designsystem.LoadingState
 import com.vibecodear.designsystem.SectionHeader
 import com.vibecodear.designsystem.VcCard
+import com.vibecodear.designsystem.VcDropdown
 import com.vibecodear.designsystem.VcChip
 import com.vibecodear.designsystem.VcColors
 import com.vibecodear.designsystem.VcSpacing
@@ -77,7 +74,13 @@ import com.vibecodear.projects.domain.ProjectType
 // ---------- Dashboard ----------
 
 @Composable
-fun DashboardScreen(onOpenProject: (String) -> Unit, onCreateProject: () -> Unit, onSeeAll: () -> Unit, viewModel: DashboardViewModel = hiltViewModel()) {
+fun DashboardScreen(
+    onOpenProject: (String) -> Unit,
+    onCreateProject: () -> Unit,
+    onSeeAll: () -> Unit,
+    health: @Composable () -> Unit = {},
+    viewModel: DashboardViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val stats = state.stats
     Scaffold(
@@ -123,12 +126,7 @@ fun DashboardScreen(onOpenProject: (String) -> Unit, onCreateProject: () -> Unit
                 EmptyState(Icons.Default.FolderOpen, "Aún no hay proyectos", "Crea tu primer proyecto para definir objetivos, tecnologías y restricciones.")
             }
             items(stats.recent, key = { it.id }) { ProjectRow(it) { onOpenProject(it.id) } }
-            item {
-                Text(
-                    "Salud del proyecto, arquitectura y seguridad aparecerán aquí cuando esos módulos estén disponibles.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            item { health() }
         }
     }
 }
@@ -217,8 +215,10 @@ fun ProjectDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onOpenProject: (String) -> Unit,
-    onOpenGitHub: (String) -> Unit,
     exportActions: @Composable (Project) -> Unit,
+    summaryExtras: @Composable (Project) -> Unit = {},
+    // The app shows the project's workspace tabs here; [summary] is this screen's own overview.
+    tabs: @Composable (project: Project, summary: @Composable () -> Unit) -> Unit = { _, summary -> summary() },
     viewModel: ProjectDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -271,8 +271,8 @@ fun ProjectDetailScreen(
         when {
             state.loading -> LoadingState(Modifier.padding(padding))
             project == null -> EmptyState(Icons.Default.FolderOpen, "Proyecto no encontrado", "Puede haber sido eliminado.", Modifier.padding(padding))
-            else -> Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(VcSpacing.lg),
+            else -> Box(Modifier.fillMaxSize().padding(padding)) { tabs(project) { Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(VcSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(VcSpacing.md),
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(VcSpacing.sm)) {
@@ -280,10 +280,7 @@ fun ProjectDetailScreen(
                     StatusChip(project.status)
                     if (project.archived) VcChip("Archivado", MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Button({ onOpenGitHub(project.id) }, Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.CloudUpload, null)
-                    Text("  Subir a GitHub para la IA")
-                }
+                summaryExtras(project)
                 Field("Descripción", project.description)
                 Field("Objetivos", project.objectives)
                 Field("Usuarios objetivo", project.targetUsers)
@@ -298,7 +295,7 @@ fun ProjectDetailScreen(
                 SectionHeader("Metadatos")
                 Text("ID: ${project.id}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Creado ${relative(project.createdAt)} · Actualizado ${relative(project.updatedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            } } }
         }
     }
 
@@ -354,8 +351,8 @@ fun ProjectEditorScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel
                 modifier = Modifier.fillMaxWidth().testTag("name"),
             )
             OutlinedTextField(d.description, { v -> viewModel.edit { it.copy(description = v) } }, label = { Text("Descripción") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            EnumDropdown("Tipo de proyecto", d.type, ProjectType.entries, { it.label }) { v -> viewModel.edit { it.copy(type = v) } }
-            EnumDropdown("Estado", d.status, ProjectStatus.entries, { it.label }) { v -> viewModel.edit { it.copy(status = v) } }
+            VcDropdown("Tipo de proyecto", d.type, ProjectType.entries, { it.label }) { v -> viewModel.edit { it.copy(type = v) } }
+            VcDropdown("Estado", d.status, ProjectStatus.entries, { it.label }) { v -> viewModel.edit { it.copy(status = v) } }
             OutlinedTextField(d.objectives, { v -> viewModel.edit { it.copy(objectives = v) } }, label = { Text("Objetivos") }, minLines = 3, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(d.targetUsers, { v -> viewModel.edit { it.copy(targetUsers = v) } }, label = { Text("Usuarios objetivo") }, minLines = 2, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(d.constraints, { v -> viewModel.edit { it.copy(constraints = v) } }, label = { Text("Restricciones técnicas") }, minLines = 2, modifier = Modifier.fillMaxWidth())
@@ -366,22 +363,6 @@ fun ProjectEditorScreen(onBack: () -> Unit, onSaved: (String) -> Unit, viewModel
                 supportingText = { Text(techError?.message ?: "Separadas por comas: Kotlin, Room, Compose") },
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> EnumDropdown(label: String, value: T, options: List<T>, text: (T) -> String, onSelect: (T) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded, { expanded = it }) {
-        OutlinedTextField(
-            text(value), {}, readOnly = true, label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-        )
-        ExposedDropdownMenu(expanded, { expanded = false }) {
-            options.forEach { o -> DropdownMenuItem(text = { Text(text(o)) }, onClick = { onSelect(o); expanded = false }) }
         }
     }
 }

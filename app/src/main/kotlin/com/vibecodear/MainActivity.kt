@@ -1,7 +1,6 @@
 package com.vibecodear
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.Icons
@@ -14,6 +13,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -24,8 +24,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.vibecodear.architecture.HealthOverview
+import com.vibecodear.architecture.HistoryCard
 import com.vibecodear.designsystem.VibecodearTheme
 import com.vibecodear.export.ProjectExportActions
+import com.vibecodear.github.AgentProgressCard
 import com.vibecodear.github.GitHubScreen
 import com.vibecodear.projects.ui.DashboardScreen
 import com.vibecodear.projects.ui.ProjectDetailScreen
@@ -39,11 +42,10 @@ import kotlin.reflect.KClass
 @Serializable data object ProjectsRoute
 @Serializable data object SettingsRoute
 // Property name must stay "projectId": the projects ViewModels read it (PROJECT_ID_ARG).
-@Serializable data class ProjectDetailRoute(val projectId: String)
+@Serializable data class ProjectDetailRoute(val projectId: String, val tab: Int = 0)
 @Serializable data class ProjectEditorRoute(val projectId: String? = null)
 @Serializable data class GitHubRoute(val projectId: String)
 
-// Only modules that are actually implemented get a destination; later phases add theirs.
 private enum class TopLevel(val label: String, val icon: ImageVector, val route: Any, val routeClass: KClass<*>) {
     DASHBOARD("Inicio", Icons.Default.Dashboard, DashboardRoute, DashboardRoute::class),
     PROJECTS("Proyectos", Icons.Default.Folder, ProjectsRoute, ProjectsRoute::class),
@@ -51,7 +53,8 @@ private enum class TopLevel(val label: String, val icon: ImageVector, val route:
 }
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+// FragmentActivity: BiometricPrompt (key vault) needs it.
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -94,6 +97,7 @@ private fun App() {
                     onOpenProject = { nav.navigate(ProjectDetailRoute(it)) },
                     onCreateProject = { nav.navigate(ProjectEditorRoute()) },
                     onSeeAll = { nav.navigate(ProjectsRoute) { launchSingleTop = true } },
+                    health = { HealthOverview(onOpenProject = { nav.navigate(ProjectDetailRoute(it)) }) },
                 )
             }
             composable<ProjectsRoute> {
@@ -102,13 +106,18 @@ private fun App() {
                     onCreateProject = { nav.navigate(ProjectEditorRoute()) },
                 )
             }
-            composable<ProjectDetailRoute> {
+            composable<ProjectDetailRoute> { backStack ->
+                val route = backStack.toRoute<ProjectDetailRoute>()
                 ProjectDetailScreen(
                     onBack = { nav.popBackStack() },
                     onEdit = { nav.navigate(ProjectEditorRoute(it)) },
                     onOpenProject = { nav.navigate(ProjectDetailRoute(it)) },
-                    onOpenGitHub = { nav.navigate(GitHubRoute(it)) },
                     exportActions = { ProjectExportActions(it) },
+                    summaryExtras = { project ->
+                        AgentProgressCard(onOpenGitHub = { nav.navigate(GitHubRoute(project.id)) })
+                        HistoryCard()
+                    },
+                    tabs = { _, summary -> ProjectHub(route.tab, summary) },
                 )
             }
             composable<ProjectEditorRoute> { backStack ->
@@ -117,7 +126,8 @@ private fun App() {
                     onBack = { nav.popBackStack() },
                     onSaved = { id ->
                         nav.popBackStack()
-                        if (isNew) nav.navigate(ProjectDetailRoute(id))
+                        // A new project opens on the Diagrama tab, where the "¿Qué necesita tu app?" wizard starts the plan.
+                        if (isNew) nav.navigate(ProjectDetailRoute(id, HubTab.DIAGRAM.ordinal))
                     },
                 )
             }

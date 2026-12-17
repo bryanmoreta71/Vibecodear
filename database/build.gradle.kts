@@ -10,6 +10,7 @@ android {
     namespace = "com.vibecodear.database"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig { minSdk = 29 }
+    sourceSets.getByName("test").assets.srcDir("$projectDir/schemas")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -26,5 +27,10 @@ dependencies {
     api(libs.room.ktx)
     ksp(libs.room.compiler)
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.room.testing)
 }
 room { schemaDirectory("$projectDir/schemas") }

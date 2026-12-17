@@ -2,6 +2,8 @@ package com.vibecodear.github
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -74,13 +77,21 @@ fun GitHubScreen(onBack: () -> Unit, viewModel: GitHubViewModel = hiltViewModel(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val open = { url: String -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let { viewModel.exportZip(context.contentResolver, it) }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Subir a GitHub") },
                 navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
-                actions = { if (state.login != null) IconButton(viewModel::load) { Icon(Icons.Default.Refresh, "Actualizar repos") } },
+                actions = {
+                    if (state.files.isNotEmpty()) IconButton({ saveZip.launch("vibecodear-${state.projectName.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { "paquete" }}.zip") }) {
+                        Icon(Icons.Default.Download, "Descargar paquete .zip")
+                    }
+                    if (state.login != null) IconButton(viewModel::load) { Icon(Icons.Default.Refresh, "Actualizar repos") }
+                },
             )
         },
         bottomBar = {
@@ -88,6 +99,11 @@ fun GitHubScreen(onBack: () -> Unit, viewModel: GitHubViewModel = hiltViewModel(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            state.notice?.let {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Text(it, Modifier.padding(VcSpacing.lg), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
+            }
             state.error?.let {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(it, Modifier.padding(VcSpacing.lg), color = MaterialTheme.colorScheme.onErrorContainer)

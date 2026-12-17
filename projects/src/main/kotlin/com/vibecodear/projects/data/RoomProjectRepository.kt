@@ -1,6 +1,7 @@
 package com.vibecodear.projects.data
 
 import com.vibecodear.core.Clock
+import com.vibecodear.database.BlueprintDao
 import com.vibecodear.database.ProjectDao
 import com.vibecodear.database.ProjectEntity
 import com.vibecodear.projects.domain.InvalidDraftException
@@ -16,6 +17,7 @@ import javax.inject.Inject
 
 class RoomProjectRepository @Inject constructor(
     private val dao: ProjectDao,
+    private val blueprints: BlueprintDao,
     private val clock: Clock,
 ) : ProjectRepository {
 
@@ -46,7 +48,9 @@ class RoomProjectRepository @Inject constructor(
     override suspend fun duplicate(id: String): String {
         val source = dao.get(id) ?: throw NoSuchElementException("Proyecto $id no existe")
         val name = "${source.name} (copia)".take(ProjectDraft.MAX_NAME)
-        return create(ProjectDraft.from(source.toDomain()).copy(name = name))
+        val copyId = create(ProjectDraft.from(source.toDomain()).copy(name = name))
+        blueprints.copy(id, copyId, clock.now())
+        return copyId
     }
 
     override suspend fun delete(id: String) {

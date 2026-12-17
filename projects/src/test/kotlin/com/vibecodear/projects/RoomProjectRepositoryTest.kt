@@ -35,7 +35,7 @@ class RoomProjectRepositoryTest {
 
     @Before fun setUp() {
         db = Room.inMemoryDatabaseBuilder(context, VibecodearDatabase::class.java).allowMainThreadQueries().build()
-        repo = RoomProjectRepository(db.projectDao()) { time }
+        repo = RoomProjectRepository(db.projectDao(), db.blueprintDao()) { time }
     }
 
     @After fun tearDown() = db.close()
@@ -98,11 +98,11 @@ class RoomProjectRepositoryTest {
         val name = "reopen-test.db"
         context.deleteDatabase(name)
         val first = VibecodearDatabase.build(context, name)
-        val id = RoomProjectRepository(first.projectDao()) { time }.create(draft)
+        val id = RoomProjectRepository(first.projectDao(), first.blueprintDao()) { time }.create(draft)
         first.close()
 
         val second = VibecodearDatabase.build(context, name)
-        val reopened = RoomProjectRepository(second.projectDao()) { time }.getProject(id)
+        val reopened = RoomProjectRepository(second.projectDao(), second.blueprintDao()) { time }.getProject(id)
         second.close()
         context.deleteDatabase(name)
         assertEquals(draft, ProjectDraft.from(reopened!!))

@@ -1,17 +1,24 @@
 package com.vibecodear.github
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vibecodear.agent.AgentFile
 import com.vibecodear.agent.AgentPackage
+import com.vibecodear.agent.EnvVar
+import com.vibecodear.blueprint.BlueprintRepository
+import com.vibecodear.credentials.CredentialRepository
 import com.vibecodear.projects.domain.ProjectRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class GitHubState(
@@ -26,6 +33,7 @@ data class GitHubState(
     val pushing: Boolean = false,
     val result: PushResult? = null,
     val error: String? = null,
+    val notice: String? = null,
 ) {
     val visibleRepos get() = if (query.isBlank()) repos else repos.filter { it.fullName.contains(query.trim(), ignoreCase = true) }
 }
@@ -35,6 +43,8 @@ class GitHubViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val projects: ProjectRepository,
     private val github: GitHubSync,
+    private val blueprints: BlueprintRepository,
+    private val credentials: CredentialRepository,
 ) : ViewModel() {
     private val projectId: String = checkNotNull(savedStateHandle["projectId"])
     private val _state = MutableStateFlow(GitHubState(selected = github.linkedRepo(projectId)))
@@ -44,7 +54,8 @@ class GitHubViewModel @Inject constructor(
 
     fun load() = launchCatching {
         val project = projects.getProject(projectId) ?: throw GitHubException("El proyecto ya no existe")
-        _state.update { it.copy(loading = true, projectName = project.name, files = AgentPackage.build(project), error = null) }
+        val files = AgentPackage.build(project, blueprints.get(projectId), credentials.names(projectId).map { EnvVar(it.name, it.provider, it.environment.label) })
+        _state.update { it.copy(loading = true, projectName = project.name, files = files, error = null) }
         if (!github.isConnected()) {
             _state.update { it.copy(loading = false, login = null) }
             return@launchCatching
@@ -76,12 +87,19 @@ class GitHubViewModel @Inject constructor(
         if (s.pushing) return
         launchCatching {
             _state.update { it.copy(pushing = true, result = null, error = null) }
-            // Rebuild from the latest saved project, not the snapshot taken when the screen opened.
-            val project = projects.getProject(projectId) ?: throw GitHubException("El proyecto ya no existe")
-            val result = github.push(repo, AgentPackage.build(project), "Vibecodear: actualizar especificación de ${project.name}")
-            github.link(projectId, repo)
+            // Built from the latest saved project and blueprint, not the preview taken when the screen opened.
+            val result = github.push(projectId, repo)
             _state.update { it.copy(pushing = false, result = result) }
         }
+    }
+
+    /** Saves the package as a .zip at [uri] (picked with the system file dialog). */
+    fun exportZip(resolver: ContentResolver, uri: Uri) = launchCatching {
+        val files = _state.value.files
+        withContext(Dispatchers.IO) {
+            resolver.openOutputStream(uri)?.use { AgentPackage.zip(files, it) } ?: throw GitHubException("No se pudo escribir el archivo")
+        }
+        _state.update { it.copy(error = null, notice = "Paquete guardado (${files.size} archivos)") }
     }
 
     private fun launchCatching(block: suspend () -> Unit) {

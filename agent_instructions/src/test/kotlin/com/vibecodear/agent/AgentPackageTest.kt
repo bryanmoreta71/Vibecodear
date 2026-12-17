@@ -19,7 +19,12 @@ class AgentPackageTest {
 
     @Test fun `package has instructions, spec, claude config and setup hook`() {
         assertEquals(
-            setOf("AGENTS.md", "CLAUDE.md", ".vibecodear/project.json", ".claude/settings.json", ".claude/hooks/session-start.sh", ".gitignore"),
+            setOf(
+                "AGENTS.md", "CLAUDE.md", ".vibecodear/project.json", ".vibecodear/architecture.json", ".vibecodear/screens.json",
+                ".vibecodear/requirements.json", ".vibecodear/tasks.json", ".vibecodear/security.json",
+                ".vibecodear/schemas/status.schema.json", ".vibecodear/status.json", "docs/ARCHITECTURE.md",
+                ".claude/settings.json", ".claude/hooks/session-start.sh", ".gitignore",
+            ),
             files().keys,
         )
         assertTrue(files().getValue(".claude/hooks/session-start.sh").executable)
@@ -61,5 +66,64 @@ class AgentPackageTest {
             assertEquals(AgentPackage.build(p), AgentPackage.build(p))
         }
         assertTrue(files(project.copy(type = ProjectType.WEB)).getValue(".claude/hooks/session-start.sh").content.contains("npm install"))
+    }
+
+    private val bp = com.vibecodear.blueprint.TaskPlanner.generate(
+        com.vibecodear.blueprint.Starter.build(ProjectType.WEB, setOf(com.vibecodear.blueprint.Feature.LOGIN, com.vibecodear.blueprint.Feature.FILES)),
+    )
+
+    @Test fun `every json file parses and the agent report template is create-only`() {
+        val all = AgentPackage.build(project.copy(type = ProjectType.WEB), bp).associateBy { it.path }
+        all.filterKeys { it.endsWith(".json") }.forEach { (path, f) ->
+            assertTrue(path, runCatching { kotlinx.serialization.json.Json.parseToJsonElement(f.content) }.isSuccess)
+        }
+        assertFalse(all.getValue(".vibecodear/status.json").overwrite)
+        com.vibecodear.blueprint.AgentReport.parse(all.getValue(".vibecodear/status.json").content)
+    }
+
+    @Test fun `plan reaches the agent instructions and json`() {
+        val all = AgentPackage.build(project.copy(type = ProjectType.WEB), bp).associateBy { it.path }
+        val md = all.getValue("AGENTS.md").content
+        assertTrue(md.contains("## Plano del proyecto"))
+        assertTrue(md.contains("Botón «Entrar»: Valida los datos e inicia sesión · abre «Inicio» · llama a «Autenticación»"))
+        assertTrue(md.contains("AUTH-01"))
+        assertTrue(md.contains("## Protocolo de informe para Vibecodear"))
+        assertTrue(all.getValue(".vibecodear/screens.json").content.contains("\"callsName\": \"Autenticación\""))
+        assertTrue(all.getValue(".vibecodear/tasks.json").content.contains("\"code\": \"T-001\""))
+        val arch = all.getValue("docs/ARCHITECTURE.md").content
+        assertTrue(arch.contains("```mermaid\nflowchart LR"))
+        assertTrue(arch.contains("erDiagram"))
+    }
+
+    @Test fun `env example lists names only`() {
+        val env = listOf(EnvVar("STRIPE_KEY", "Stripe", "production"), EnvVar("DB_URL", "", "development"))
+        val f = AgentPackage.build(project, bp, env).single { it.path == ".env.example" }.content
+        assertTrue(f.lines().contains("STRIPE_KEY="))
+        assertTrue(f.lines().contains("DB_URL="))
+        assertFalse(AgentPackage.build(project, bp).any { it.path == ".env.example" })
+    }
+
+    @Test fun `task prompt carries criteria and security`() {
+        val task = bp.tasks.first { t -> bp.component(t.componentIds.firstOrNull())?.kind == com.vibecodear.blueprint.ComponentKind.AUTH }
+        val prompt = AgentPackage.taskPrompt(project, bp, task)
+        assertTrue(prompt.contains(task.code))
+        assertTrue(prompt.contains("AUTH-01"))
+        assertTrue(prompt.contains(".vibecodear/status.json"))
+    }
+
+    @Test fun `mermaid words are ascii identifiers`() {
+        assertEquals("Direccion_de_envio", Mermaid.word("Dirección de envío"))
+        assertEquals("_2fa", Mermaid.word("2fa"))
+    }
+
+    @Test fun `zip holds every file with its content`() {
+        val files = AgentPackage.build(project, bp)
+        val out = java.io.ByteArrayOutputStream()
+        AgentPackage.zip(files, out)
+        val read = mutableMapOf<String, String>()
+        java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { z ->
+            generateSequence { z.nextEntry }.forEach { e -> read[e.name] = z.readBytes().decodeToString() }
+        }
+        assertEquals(files.associate { it.path to it.content }, read)
     }
 }

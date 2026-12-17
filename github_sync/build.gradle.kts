@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":design_system"))
     implementation(project(":credentials"))
     implementation(project(":agent_instructions"))
+    implementation(project(":blueprint"))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)

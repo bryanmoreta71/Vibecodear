@@ -1,71 +1,71 @@
 # Vibecodear — Plan técnico
 
 Fuente de verdad: la especificación maestra (antes "AUREL Forge", renombrada a **Vibecodear** por decisión del dueño).
-Este documento registra la arquitectura acordada, las desviaciones y el avance por fase.
+Este documento registra la arquitectura acordada, las desviaciones y el avance.
 
 ## Stack
 
 Kotlin · Jetpack Compose (Material 3, tema propio) · Clean Architecture + MVVM · Hilt · Room · DataStore ·
-Coroutines/Flow · Kotlinx Serialization · Navigation Compose (rutas tipadas) · SAF para archivos.
+Coroutines/Flow · Kotlinx Serialization · Navigation Compose (rutas tipadas) · SAF para archivos · BiometricPrompt.
 AGP 9.5 (Kotlin integrado) · Kotlin 2.4 · KSP · minSdk 29 · compileSdk 37.2 · targetSdk 37.
-Tests: JUnit, Turbine, Robolectric (Room y Compose UI en JVM).
+Tests: JUnit, Turbine, Robolectric (Room, Compose UI y capturas en JVM).
+
+## Cómo se usa
+
+1. **Crear proyecto** → se abre la pestaña *Diagrama* con «¿Qué necesita tu app?» (cuentas, servidor, offline, archivos,
+   pagos, notificaciones, IA, panel de administración). Las respuestas generan el **plano**.
+2. **Plano** (pestañas del proyecto):
+   - *Diagrama*: piezas por capa (frontend, backend, datos, externos), arrastrables, con conexiones, zoom, filtros y «Ordenar».
+     Vistas de flujo de pantallas (derivada) y modelo de datos (entidades, campos sensibles, relaciones).
+   - *Pantallas* (opcional): diseñador tipo teléfono; cada elemento dice qué hace, a qué pantalla lleva y qué pieza del backend usa.
+   - *Trabajo*: tareas para la IA (generadas del plano, copiables como instrucción), requisitos RF/RNF/RN/RT, decisiones ADR.
+   - *Seguridad*: controles OWASP sugeridos según el tipo de app y sus piezas; el dueño los verifica con evidencia.
+   - *Claves*: bóveda de credenciales con biometría; muestra las variables que la IA dice necesitar; exporta `.env` con aviso.
+3. **Subir a GitHub** → un commit en la rama principal con `AGENTS.md`, `CLAUDE.md`, `.vibecodear/*.json`,
+   `docs/ARCHITECTURE.md` (Mermaid), `.claude/` (permisos + hook que instala el SDK). También descargable como `.zip`.
+4. La IA trabaja en Claude Code y escribe su informe en `.vibecodear/status.json` (esquema incluido).
+5. **Leer avances** → la app muestra tareas hechas, tests, problemas, commits, piezas fuera del plano (aprobables) y
+   colorea el diagrama por estado.
 
 ## Módulos Gradle
 
-| Módulo | Responsabilidad | Estado |
-|---|---|---|
-| `app` | Entrada, navegación adaptable (NavigationSuiteScaffold), ajustes (DataStore) | Fase 1 |
-| `core` | Dispatcher de I/O y reloj inyectables | Fase 1 |
-| `design_system` | Colores, tipografía, formas, componentes (tarjetas, chips, estados vacíos/carga, diálogo de confirmación) | Fase 1 |
-| `database` | **Añadido**: una sola base Room para todos los módulos (ver D1) | Fase 1 |
-| `projects` | Dominio, repositorio y pantallas de proyectos + dashboard | Fase 1 |
-| `export` | Exportación JSON/Markdown determinista vía SAF | Fase 1 (básico) |
-| `agent_instructions` | Paquete "arquitecto" por proyecto: AGENTS.md, CLAUDE.md, project.json, ajustes y hook de Claude Code | Hecho (base) |
-| `credentials` | Bóveda AES-256-GCM con clave en Android Keystore (biometría en Fase 4) | Hecho (base) |
-| `github_sync` | **Añadido por petición del dueño**: conectar GitHub, elegir repo y subir el paquete (ver D4) | Hecho |
-| `requirements`, `specifications` | Requisitos, JSON Schema, versionado | Fase 2 |
-| `architecture` | Editor de diagramas nativo | Fase 3 |
-| `security` | Políticas, amenazas, checklists | Fase 4 |
-| `tasks`, `documentation`, `audit` | Tareas, ADRs, historial | Fases 2/5 |
+| Módulo | Responsabilidad |
+|---|---|
+| `app` | Entrada (FragmentActivity), navegación, centro del proyecto con pestañas, ajustes |
+| `core` | Dispatcher de I/O y reloj inyectables |
+| `design_system` | Colores, tipografía, componentes (tarjetas, chips, desplegable, estados vacíos/carga, confirmación) |
+| `database` | Una sola base Room (v2): proyectos, plano, versiones, auditoría, informes de la IA, credenciales |
+| `projects` | Proyectos + dashboard |
+| `export` | JSON/Markdown del proyecto vía SAF |
+| `blueprint` | Plano: modelo, repositorio (con historial y auditoría), asistente, asesor de seguridad, planificador de tareas, lector de `status.json` |
+| `architecture` | Lienzo de diagramas, asistente, diseñador de pantallas, historial, salud en el dashboard |
+| `planning` | Tareas, requisitos, decisiones y seguridad |
+| `agent_instructions` | Paquete "arquitecto" para el repo (+ `.zip`) e instrucciones copiables |
+| `credentials` | Bóveda AES-256-GCM (Keystore, biometría para claves del proyecto) |
+| `github_sync` | Conexión, subida, lectura de avances |
 
-Dependencias: `app → projects, export, database, design_system, core`; `export → projects`; `projects → database, design_system, core`. Sin ciclos.
-Los módulos de fases futuras se crean cuando tienen funcionalidad real (la especificación prohíbe pantallas vacías).
-
-## Modelo de datos (Fase 1)
-
-`projects(id UUID PK, name, description, type, status, objectives, target_users, constraints, technologies JSON, archived, created_at, updated_at)`
-Índices en `updated_at` y `archived`. Esquemas exportados en `database/schemas/`.
-Entidades de fases futuras (Requirement, Diagram, Credential, AuditEvent…) referencian `projects.id` con FK `ON DELETE CASCADE`.
+Dependencias sin ciclos: `app → architecture, planning, github_sync, credentials, export, projects…`;
+`architecture, planning → blueprint → projects, database`; `github_sync → agent_instructions, blueprint, credentials`.
 
 ## Decisiones
 
-- **D1 — Base de datos única (`:database`).** La especificación no listaba este módulo. Una sola base permite claves foráneas reales entre proyecto, requisitos, tareas y auditoría. Toda subida de versión exige una `Migration` explícita y su test; nunca `fallbackToDestructiveMigration`.
-- **D2 — Dashboard en `:projects`.** Hoy solo resume proyectos. Cuando existan seguridad/arquitectura se moverá a un módulo agregador.
-- **D3 — Sin copia en la nube.** `allowBackup=false` y reglas de extracción que excluyen todo: la futura bóveda de credenciales no debe salir del dispositivo.
-- **D4 — Integración con GitHub (petición del dueño, desviación de la política "sin red").** Opcional: el núcleo sigue funcionando offline.
-  - Token: PAT *fine-grained* limitado a los repos elegidos, permiso `Contents: read/write` (+ `Pull requests` si se usan PRs). Se guarda cifrado con AES-256-GCM; la clave vive en Android Keystore; acceso con biometría.
-  - Qué se sube: una carpeta `.vibecodear/` (project.json, especificaciones, políticas de seguridad) y `AGENTS.md` / `CLAUDE.md` generados, para que Claude Code / Codex lean la estructura y las políticas directamente del repo.
-  - Cómo: API REST de GitHub (Git Data: tree → commit → ref), **un solo commit en la rama principal** (decisión del dueño: así una sesión nueva de Claude Code lo ve al instante). Nunca `force`. Los demás archivos del repo se conservan; `.gitignore` solo se crea si no existe. Repos vacíos se inician con la Contents API.
-  - Paquete: `AGENTS.md` (contexto, stack, arquitectura aprobada, reglas, seguridad, forma de trabajo), `CLAUDE.md` (importa AGENTS.md), `.vibecodear/project.json`, `.claude/settings.json` (permisos para compilar/testear, prohíbe leer `.env` y `push --force`) y `.claude/hooks/session-start.sh` (instala el toolchain solo en sesiones en la nube: SDK de Android, `npm install` o `pip`).
-  - El entorno de Claude Code necesita permitir `dl.google.com` para proyectos Android.
-  - Nunca se suben: valores secretos, `.env`, tokens. Se verifica que `.gitignore` excluya `.env`.
-  - Cada subida queda registrada (repo, rama, commit SHA, archivos) sin datos sensibles.
-
-## Fases
-
-| Fase | Contenido | Estado |
-|---|---|---|
-| 1 | Base: proyectos (crear, editar, archivar, duplicar, eliminar con confirmación), dashboard, Room, design system, export JSON/MD | **Hecha** |
-| 1.5 | Bóveda mínima (token GitHub) + `github_sync` + paquete arquitecto | **Hecha** |
-| 2 | Requisitos (con criterios de aceptación), JSON Schema, versionado; todo entra en el paquete subido | Siguiente |
-| 3 | Editor de diagramas | Pendiente |
-| 4 | Seguridad + credenciales completas + `.env` | Pendiente |
-| 5 | Memoria del proyecto, auditoría, documentación | Pendiente |
-| 6 | Preparación del controlador de agentes | Pendiente |
+- **D1 — Base de datos única (`:database`).** Claves foráneas reales y `ON DELETE CASCADE`. Cada versión nueva lleva migración (automática si basta) y test; nunca `fallbackToDestructiveMigration`.
+- **D2 — Dashboard en `:projects`** con una ranura para la salud del plano, que aporta `:architecture` (evita el ciclo).
+- **D3 — Sin copia en la nube.** `allowBackup=false` y reglas de extracción que excluyen todo.
+- **D4 — Integración con GitHub (petición del dueño, desviación de la política "sin red").** Opcional: todo lo demás funciona offline.
+  - Token *fine-grained* (`Contents: read/write`) cifrado con AES-256-GCM, clave en Android Keystore.
+  - Un solo commit en la rama principal vía Git Data API; nunca `force`. Repos vacíos se inician con la Contents API. `status.json` y `.gitignore` solo se crean si no existen.
+  - El hook se ejecuta con `bash`, así funciona aunque el repo o el `.zip` pierdan el bit de ejecución.
+  - Nunca se suben valores secretos: `.env.example` solo lleva nombres.
+- **D5 — El plano es un único documento JSON por proyecto** (tabla `blueprints`), no una tabla por concepto. Todo lo derivado (diagramas, JSON para la IA, tareas, seguridad, Mermaid) sale de él, así nunca se contradicen. `normalized()` elimina referencias rotas en cada guardado; cada subida guarda una versión restaurable.
+- **D6 — Módulos agrupados.** En vez de `requirements`, `specifications`, `tasks`, `security`, `documentation`, `audit` por separado: `blueprint` (dominio), `architecture` y `planning` (UI). Menos módulos, mismas funciones.
+- **D7 — Protocolo de informe.** La IA escribe `.vibecodear/status.json` (esquema en `.vibecodear/schemas/`). La app lo lee con límites de tamaño y texto. Lo que dice la IA se muestra aparte: **solo el dueño marca un control como verificado, y solo con evidencia escrita** (regla en el dominio, con test).
+- **D8 — Diagramas para teléfono.** Capas de arriba a abajo, dos piezas por fila, ajuste automático al abrir.
 
 ## Ambigüedades y riesgos
 
-- "PDF/SVG/PNG" de diagramas y "ZIP" llegan con las fases 3 y 2.
-- "JSON Schema validation": no hay una librería ligera estándar en Android; en Fase 2 se evaluará una validación propia acotada antes de añadir dependencias.
-- **Firma del APK (se hará al final, por decisión del dueño):** cada build en un entorno nuevo usa una clave de depuración distinta; Android no deja instalar encima y desinstalar borra los datos locales. Hace falta una clave de firma estable (secreto en GitHub Actions) antes de depender de la app con datos reales.
-- Textos en español escritos directamente en Kotlin (`shortcut:` pasar a `strings.xml` si se añade otro idioma).
+- Exportar diagramas a PNG/PDF/SVG: no incluido. Los diagramas se publican como Mermaid en `docs/ARCHITECTURE.md`, que GitHub dibuja.
+- Validación JSON Schema genérica dentro de la app: no incluida. La app valida su propio formato al leer; el esquema se entrega a la IA.
+- **Firma del APK (al final, por decisión del dueño):** cada entorno nuevo firma con otra clave de depuración; Android no deja actualizar encima y desinstalar borra los datos. Hace falta una clave estable antes de usar la app con datos reales.
+- Textos en español directamente en Kotlin (`shortcut:` pasar a `strings.xml` si se añade otro idioma).
+- Sin emulador en el entorno de desarrollo: la UI se prueba con Robolectric (interacciones y capturas), no en un dispositivo real.

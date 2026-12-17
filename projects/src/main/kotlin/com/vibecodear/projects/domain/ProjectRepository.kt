@@ -15,7 +15,7 @@ interface ProjectRepository {
 
     suspend fun setArchived(id: String, archived: Boolean)
 
-    /** Copies a project under a new id and "(copia)" name. Returns the new id. */
+    /** Copies a project (and its blueprint) under a new id and "(copia)" name. Returns the new id. */
     suspend fun duplicate(id: String): String
 
     suspend fun delete(id: String)
