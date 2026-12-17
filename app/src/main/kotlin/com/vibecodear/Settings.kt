@@ -29,6 +29,7 @@ import com.vibecodear.designsystem.SectionHeader
 import com.vibecodear.designsystem.ThemeMode
 import com.vibecodear.designsystem.VcCard
 import com.vibecodear.designsystem.VcSpacing
+import com.vibecodear.github.GitHubAccountSection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -82,11 +83,13 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                     }
                 }
             }
+            SectionHeader("GitHub")
+            GitHubAccountSection()
             SectionHeader("Acerca de")
             VcCard {
                 Text("Vibecodear ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Todos los datos se guardan solo en este dispositivo. Sin nube, sin cuentas y sin consumo de APIs de IA.",
+                    "Tus proyectos se guardan solo en este dispositivo. La app solo usa internet cuando tú subes algo a GitHub. Sin consumo de APIs de IA.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

@@ -20,9 +20,10 @@ Tests: JUnit, Turbine, Robolectric (Room y Compose UI en JVM).
 | `database` | **Añadido**: una sola base Room para todos los módulos (ver D1) | Fase 1 |
 | `projects` | Dominio, repositorio y pantallas de proyectos + dashboard | Fase 1 |
 | `export` | Exportación JSON/Markdown determinista vía SAF | Fase 1 (básico) |
-| `github_sync` | **Añadido por petición del dueño**: subir especificaciones a repos de GitHub (ver D4) | Fase 1.5 |
-| `credentials` | Bóveda AES-256-GCM con Android Keystore + biometría | Fase 1.5 (núcleo) / 4 |
-| `requirements`, `specifications`, `agent_instructions` | Requisitos, JSON + validación, instrucciones para agentes | Fase 2 |
+| `agent_instructions` | Paquete "arquitecto" por proyecto: AGENTS.md, CLAUDE.md, project.json, ajustes y hook de Claude Code | Hecho (base) |
+| `credentials` | Bóveda AES-256-GCM con clave en Android Keystore (biometría en Fase 4) | Hecho (base) |
+| `github_sync` | **Añadido por petición del dueño**: conectar GitHub, elegir repo y subir el paquete (ver D4) | Hecho |
+| `requirements`, `specifications` | Requisitos, JSON Schema, versionado | Fase 2 |
 | `architecture` | Editor de diagramas nativo | Fase 3 |
 | `security` | Políticas, amenazas, checklists | Fase 4 |
 | `tasks`, `documentation`, `audit` | Tareas, ADRs, historial | Fases 2/5 |
@@ -44,7 +45,9 @@ Entidades de fases futuras (Requirement, Diagram, Credential, AuditEvent…) ref
 - **D4 — Integración con GitHub (petición del dueño, desviación de la política "sin red").** Opcional: el núcleo sigue funcionando offline.
   - Token: PAT *fine-grained* limitado a los repos elegidos, permiso `Contents: read/write` (+ `Pull requests` si se usan PRs). Se guarda cifrado con AES-256-GCM; la clave vive en Android Keystore; acceso con biometría.
   - Qué se sube: una carpeta `.vibecodear/` (project.json, especificaciones, políticas de seguridad) y `AGENTS.md` / `CLAUDE.md` generados, para que Claude Code / Codex lean la estructura y las políticas directamente del repo.
-  - Cómo: API REST de GitHub (Git Data: blobs → tree → commit → ref), un solo commit por subida, en una rama `vibecodear/<fecha>` y opcionalmente un PR, para que el humano revise antes de `main`.
+  - Cómo: API REST de GitHub (Git Data: tree → commit → ref), **un solo commit en la rama principal** (decisión del dueño: así una sesión nueva de Claude Code lo ve al instante). Nunca `force`. Los demás archivos del repo se conservan; `.gitignore` solo se crea si no existe. Repos vacíos se inician con la Contents API.
+  - Paquete: `AGENTS.md` (contexto, stack, arquitectura aprobada, reglas, seguridad, forma de trabajo), `CLAUDE.md` (importa AGENTS.md), `.vibecodear/project.json`, `.claude/settings.json` (permisos para compilar/testear, prohíbe leer `.env` y `push --force`) y `.claude/hooks/session-start.sh` (instala el toolchain solo en sesiones en la nube: SDK de Android, `npm install` o `pip`).
+  - El entorno de Claude Code necesita permitir `dl.google.com` para proyectos Android.
   - Nunca se suben: valores secretos, `.env`, tokens. Se verifica que `.gitignore` excluya `.env`.
   - Cada subida queda registrada (repo, rama, commit SHA, archivos) sin datos sensibles.
 
@@ -53,8 +56,8 @@ Entidades de fases futuras (Requirement, Diagram, Credential, AuditEvent…) ref
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Base: proyectos (crear, editar, archivar, duplicar, eliminar con confirmación), dashboard, Room, design system, export JSON/MD | **Hecha** |
-| 1.5 | Bóveda mínima (token GitHub) + `github_sync` | Siguiente |
-| 2 | Requisitos, restricciones, JSON + JSON Schema, versionado, instrucciones para agentes | Pendiente |
+| 1.5 | Bóveda mínima (token GitHub) + `github_sync` + paquete arquitecto | **Hecha** |
+| 2 | Requisitos (con criterios de aceptación), JSON Schema, versionado; todo entra en el paquete subido | Siguiente |
 | 3 | Editor de diagramas | Pendiente |
 | 4 | Seguridad + credenciales completas + `.env` | Pendiente |
 | 5 | Memoria del proyecto, auditoría, documentación | Pendiente |
@@ -64,5 +67,5 @@ Entidades de fases futuras (Requirement, Diagram, Credential, AuditEvent…) ref
 
 - "PDF/SVG/PNG" de diagramas y "ZIP" llegan con las fases 3 y 2.
 - "JSON Schema validation": no hay una librería ligera estándar en Android; en Fase 2 se evaluará una validación propia acotada antes de añadir dependencias.
-- **Firma del APK:** cada build en un entorno nuevo usa una clave de depuración distinta; Android no deja instalar encima y desinstalar borra los datos locales. Hace falta una clave de firma estable (secreto en GitHub Actions) antes de depender de la app con datos reales.
+- **Firma del APK (se hará al final, por decisión del dueño):** cada build en un entorno nuevo usa una clave de depuración distinta; Android no deja instalar encima y desinstalar borra los datos locales. Hace falta una clave de firma estable (secreto en GitHub Actions) antes de depender de la app con datos reales.
 - Textos en español escritos directamente en Kotlin (`shortcut:` pasar a `strings.xml` si se añade otro idioma).

@@ -26,6 +26,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.vibecodear.designsystem.VibecodearTheme
 import com.vibecodear.export.ProjectExportActions
+import com.vibecodear.github.GitHubScreen
 import com.vibecodear.projects.ui.DashboardScreen
 import com.vibecodear.projects.ui.ProjectDetailScreen
 import com.vibecodear.projects.ui.ProjectEditorScreen
@@ -40,6 +41,7 @@ import kotlin.reflect.KClass
 // Property name must stay "projectId": the projects ViewModels read it (PROJECT_ID_ARG).
 @Serializable data class ProjectDetailRoute(val projectId: String)
 @Serializable data class ProjectEditorRoute(val projectId: String? = null)
+@Serializable data class GitHubRoute(val projectId: String)
 
 // Only modules that are actually implemented get a destination; later phases add theirs.
 private enum class TopLevel(val label: String, val icon: ImageVector, val route: Any, val routeClass: KClass<*>) {
@@ -105,6 +107,7 @@ private fun App() {
                     onBack = { nav.popBackStack() },
                     onEdit = { nav.navigate(ProjectEditorRoute(it)) },
                     onOpenProject = { nav.navigate(ProjectDetailRoute(it)) },
+                    onOpenGitHub = { nav.navigate(GitHubRoute(it)) },
                     exportActions = { ProjectExportActions(it) },
                 )
             }
@@ -118,6 +121,7 @@ private fun App() {
                     },
                 )
             }
+            composable<GitHubRoute> { GitHubScreen(onBack = { nav.popBackStack() }) }
             composable<SettingsRoute> { SettingsScreen() }
         }
     }

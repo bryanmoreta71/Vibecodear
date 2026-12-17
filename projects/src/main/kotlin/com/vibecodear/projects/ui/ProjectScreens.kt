@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -216,6 +217,7 @@ fun ProjectDetailScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     onOpenProject: (String) -> Unit,
+    onOpenGitHub: (String) -> Unit,
     exportActions: @Composable (Project) -> Unit,
     viewModel: ProjectDetailViewModel = hiltViewModel(),
 ) {
@@ -277,6 +279,10 @@ fun ProjectDetailScreen(
                     VcChip(project.type.label, MaterialTheme.colorScheme.primary)
                     StatusChip(project.status)
                     if (project.archived) VcChip("Archivado", MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Button({ onOpenGitHub(project.id) }, Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.CloudUpload, null)
+                    Text("  Subir a GitHub para la IA")
                 }
                 Field("Descripción", project.description)
                 Field("Objetivos", project.objectives)

@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Vibecodear"
 
-include(":app", ":core", ":design_system", ":database", ":projects", ":export")
+include(":app", ":core", ":design_system", ":database", ":projects", ":export", ":agent_instructions", ":credentials", ":github_sync")

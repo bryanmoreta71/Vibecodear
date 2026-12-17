@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":database"))
     implementation(project(":projects"))
     implementation(project(":export"))
+    implementation(project(":github_sync"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
