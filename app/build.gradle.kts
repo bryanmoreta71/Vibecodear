@@ -18,11 +18,24 @@ android {
         versionName = "1.0.0"
     }
 
+    // The release key never enters the repo (it's public): builds get it from environment variables,
+    // locally or from GitHub Actions secrets. Without them, assembleRelease gives an unsigned APK.
+    val releaseKeystore = System.getenv("VIBECODEAR_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = releaseKeystore
+            storePassword = System.getenv("VIBECODEAR_KEYSTORE_PASSWORD")
+            keyAlias = "vibecodear"
+            keyPassword = System.getenv("VIBECODEAR_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {

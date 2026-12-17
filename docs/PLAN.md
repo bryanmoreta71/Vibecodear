@@ -66,6 +66,9 @@ Dependencias sin ciclos: `app → architecture, planning, github_sync, credentia
 
 - Exportar diagramas a PNG/PDF/SVG: no incluido. Los diagramas se publican como Mermaid en `docs/ARCHITECTURE.md`, que GitHub dibuja.
 - Validación JSON Schema genérica dentro de la app: no incluida. La app valida su propio formato al leer; el esquema se entrega a la IA.
-- **Firma del APK (al final, por decisión del dueño):** cada entorno nuevo firma con otra clave de depuración; Android no deja actualizar encima y desinstalar borra los datos. Hace falta una clave estable antes de usar la app con datos reales.
+- **Firma del APK.** Clave de release propia (RSA 4096, alias `vibecodear`), guardada solo por el dueño, nunca en el repo.
+  `assembleRelease` la toma de `VIBECODEAR_KEYSTORE` y `VIBECODEAR_KEYSTORE_PASSWORD`; en GitHub Actions, de los secretos
+  `VIBECODEAR_KEYSTORE_BASE64` y `VIBECODEAR_KEYSTORE_PASSWORD` (artefacto `vibecodear-release`). Si se pierde la clave,
+  no se puede actualizar la app instalada: habría que desinstalar y se perderían los datos locales.
 - Textos en español directamente en Kotlin (`shortcut:` pasar a `strings.xml` si se añade otro idioma).
 - Sin emulador en el entorno de desarrollo: la UI se prueba con Robolectric (interacciones y capturas), no en un dispositivo real.
